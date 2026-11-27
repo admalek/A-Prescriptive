@@ -76,6 +76,9 @@ class SimConfig:
     failure_modes: tuple[FailureSignature, ...] = DEFAULT_FAILURES
     cycles: int = 5
     cycle_hours: tuple[float, float] = (150.0, 300.0)  # lifetime range of one cycle
+    # "uniform": lifetimes spread evenly (a narrow range makes age alone a good predictor);
+    # "loguniform": spread evenly in log time, so a wide range gives very different lifetimes
+    lifetime_dist: Literal["uniform", "loguniform"] = "uniform"
     sampling_s: int = 60
     gap_hours: float = 4.0  # repair time between cycles, no data
     start: datetime = datetime(2026, 1, 1, tzinfo=UTC)
@@ -120,7 +123,7 @@ def simulate(config: SimConfig, machine_id: str = "sim") -> SimResult:
     elapsed_s = 0
 
     for _ in range(config.cycles):
-        lifetime_h = rng.uniform(*config.cycle_hours)
+        lifetime_h = _lifetime(rng, config)
         n = max(int(lifetime_h * 3600 // step), 10)
         mode = config.failure_modes[int(rng.integers(len(config.failure_modes)))]
         offsets = elapsed_s + np.arange(n) * step
@@ -166,6 +169,15 @@ def simulate(config: SimConfig, machine_id: str = "sim") -> SimResult:
     if config.dirty:
         injected, dirt = _inject_dirt(rng, values_all)
     return SimResult(np.concatenate(stamps), values_all, failures, injected, dirt)
+
+
+def _lifetime(rng: np.random.Generator, config: SimConfig) -> float:
+    low, high = config.cycle_hours
+    if config.lifetime_dist == "loguniform":
+        if low <= 0:
+            raise ValueError("a log-uniform lifetime needs a positive lower bound")
+        return float(math.exp(rng.uniform(math.log(low), math.log(high))))
+    return float(rng.uniform(low, high))
 
 
 def write_simulation(result: SimResult, csv_path: Path, events_path: Path | None = None) -> None:

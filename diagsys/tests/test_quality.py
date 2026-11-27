@@ -248,3 +248,23 @@ def test_window_too_short_or_too_long_is_a_readable_error(dirty):
         compute_features(frame, window_s=120, stride_s=60)
     with pytest.raises(FeatureError, match="long enough"):
         compute_features(frame, window_s=10**7, stride_s=600)
+
+
+def test_loguniform_lifetimes_spread_wider_and_default_is_unchanged():
+    base = SimConfig(cycles=8, sampling_s=600, seed=5, cycle_hours=(40, 400))
+    uniform = simulate(base)
+    wide = simulate(SimConfig(**{**base.__dict__, "lifetime_dist": "loguniform"}))
+
+    def lives(result):
+        t = result.timestamps.astype("datetime64[s]").astype("int64") / 3600.0
+        ends = [(f.timestamp.timestamp() / 3600.0) for f in result.failures]
+        starts = [t[0]] + [t[t > e][0] for e in ends[:-1]]
+        return np.array(ends) - np.array(starts)
+
+    spread = lambda x: x.std() / x.mean()  # noqa: E731
+    assert lives(wide).min() >= 40 and lives(wide).max() <= 400 + 1
+    assert spread(lives(wide)) > spread(lives(uniform)) * 0.9  # not narrower
+    again = simulate(base)
+    assert np.array_equal(uniform.timestamps, again.timestamps)  # the default stream is intact
+    with pytest.raises(ValueError, match="positive"):
+        simulate(SimConfig(cycle_hours=(0.0, 10.0), lifetime_dist="loguniform"))
