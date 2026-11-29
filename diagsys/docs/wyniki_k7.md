@@ -41,7 +41,7 @@ wiek 0,6: 7,49 w obu przypadkach; łączona: 7,51 i 13,05; prognoza: 8,24 i 19,4
 
 ## Wnioski i zastrzeżenia
 
-- **Serwis oparty wyłącznie na prognozie przegrywa na tym symulatorze z prostą regułą wieku.**
+- **Przy wąskim rozrzucie życia (150–300 h) serwis oparty wyłącznie na prognozie przegrywa z prostą regułą wieku.**
   Co trzeci cykl kończy się awarią, bo prognoza przy końcu życia jest zbyt optymistyczna (to samo
   widać w pokryciu przedziału dla RUL ≤ 72 h w `wyniki_k5.md`), a 24 h na organizację serwisu to
   mniej niż typowy błąd mediany (ok. 22–35 h).
@@ -61,10 +61,47 @@ wiek 0,6: 7,49 w obu przypadkach; łączona: 7,51 i 13,05; prognoza: 8,24 i 19,4
   ocenia samą regułę ryzyka. Nie ocenia reguły kosztu ani części tekstowej (wskazówki z
   dokumentacji).
 
+## Szeroki rozrzut długości życia (kiedy sam wiek przestaje wystarczać)
+
+Ten sam eksperyment (te same polityki, ten sam protokół), ale życie cyklu losowane log-jednostajnie
+z przedziału 80–640 h (`--life-min 80 --life-max 640`), czyli cykle różnią się nawet ośmiokrotnie,
+a nie dwukrotnie. Zbiór deweloperski: ziarna 1–10; zbiór testowy: ziarna 211–220 (nowe, uruchomiony
+raz, żadna polityka nie była zmieniana po obejrzeniu wyników).
+
+Awaria = 5 × serwis, r = 0,1:
+
+| Zbiór | Polityka | Cykle zakończone awarią | Koszt na cykl | Niewykorzystane życie | Koszt na 1000 h |
+| --- | --- | --- | --- | --- | --- |
+| dev (1–10) | stały wiek 0,6 | 28% | 2,13 | 53% | 17,3 |
+| dev (1–10) | stały wiek 0,8 | 45% | 2,80 | 53% | 18,8 |
+| dev (1–10) | prognoza (r = 0,1) | 15% | 1,60 | 38% | 9,02 |
+| dev (1–10) | łączona (0,8; r = 0,1) | 8% | 1,33 | 47% | 10,7 |
+| **test (211–220)** | bez serwisu | 100% | 5,00 | – | 18,2 |
+| **test (211–220)** | stały wiek 0,6 | 25% | 2,00 | 50% | 14,7 |
+| **test (211–220)** | stały wiek 0,8 | 37% | 2,47 | 41% | 14,6 |
+| **test (211–220)** | prognoza (r = 0,1) | 22% | 1,87 | 28% | 8,86 |
+| **test (211–220)** | łączona (0,8; r = 0,1) | 13% | 1,53 | 39% | 9,85 |
+| **test (211–220)** | oracle | 0% | 1,00 | 0% | 3,63 |
+
+- **Wynik się odwraca.** Reguły wieku mają teraz 25–37% awarii przy 41–50% zmarnowanego życia, a
+  serwis z prognozy ma najniższy koszt na godzinę pracy (8,86 wobec 14,6–14,7 na teście) i
+  marnuje mniej życia (28%). Przy awarii 3 × i 10 × droższej kolejność jest ta sama (koszt na
+  1000 h na teście: prognoza 6,80 i 14,0 wobec 10,3–11,0 i 23,9–25,4 dla wieku).
+- Wariant łączony ma najmniej awarii (13%) i przy awarii 10 × droższej najniższy koszt na cykl
+  (2,20 wobec 2,95 dla samej prognozy), ale przy tańszej awarii więcej marnuje.
+- Prognoza nadal jest daleko od idealnej (oracle 3,63) i ma 22% awarii na teście: reguła ryzyka
+  r = 0,1 nie daje 10% awarii, bo prognoza tuż przed końcem życia jest zbyt optymistyczna.
+- **Wniosek:** to, która polityka wygrywa, zależy od rozrzutu życia cykli. Przy wąskim rozrzucie
+  (150–300 h) wygrywa prosta reguła wieku, przy szerokim (80–640 h) wygrywa prognoza. Punkt
+  przecięcia nie jest wyznaczony (są tylko dwa scenariusze), a w symulatorze czujniki niosą
+  informację o stanie z założenia, więc na prawdziwej maszynie przewaga prognozy będzie mniejsza.
+  Praktyczna rada dla pracy: zanim zaproponuje się prognozę zamiast reguły wieku, trzeba zmierzyć
+  rozrzut życia cykli na danych tej maszyny.
+
 ## Co dalej
 
-1. Zmienna długość życia w symulatorze (różne obciążenia, różne tryby awarii), żeby sprawdzić, kiedy
-   wiek przestaje wystarczać.
+1. Pośrednie rozrzuty życia (np. 100–400 h, 120–480 h), żeby wyznaczyć, od jakiego rozrzutu prognoza
+   zaczyna wygrywać, oraz różne obciążenia i tryby awarii o różnych krzywych degradacji.
 2. Kalibracja prognozy zależna od stanu (patrz `wyniki_k5.md`), bo to ona decyduje o spóźnionych
    serwisach.
 3. Dane rzeczywiste lub publiczne z dłuższą historią awarii.
