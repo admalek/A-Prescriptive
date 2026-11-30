@@ -27,14 +27,20 @@ def main() -> None:
     ap.add_argument("--lead-h", type=float, default=24.0)
     ap.add_argument("--methods", default="age_baseline,quantile_gbm_cal")
     ap.add_argument("--exclude", default="load_pct")
+    ap.add_argument("--life-min", type=float, default=None, help="shortest cycle life, hours")
+    ap.add_argument("--life-max", type=float, default=None, help="longest cycle life, hours")
+    ap.add_argument("--life-dist", default="loguniform", choices=["uniform", "loguniform"])
     ap.add_argument("--json", default=None)
     args = ap.parse_args()
     methods = args.methods.split(",")
     exclude = tuple(x for x in args.exclude.split(",") if x)
 
+    life = None
+    if args.life_min and args.life_max:
+        life = (args.life_min, args.life_max, args.life_dist)
     outcomes = []
     for seed in parse_seeds(args.seeds):
-        ds, preds = run_seed(seed, args.cycles, args.sampling_s, methods, exclude)
+        ds, preds = run_seed(seed, args.cycles, args.sampling_s, methods, exclude, life)
         outcomes += replay_cycles(ds, preds, lead_h=args.lead_h)
         print(f"seed {seed} done", flush=True)
 

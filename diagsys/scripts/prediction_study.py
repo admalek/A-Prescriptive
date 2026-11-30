@@ -33,13 +33,18 @@ def parse_seeds(text: str) -> list[int]:
     return seeds
 
 
-def run_seed(seed, cycles, sampling_s, methods, exclude):
+def run_seed(seed, cycles, sampling_s, methods, exclude, life=None):
+    """`life` = (min_h, max_h, 'uniform'|'loguniform') or None for the default simulator."""
+    extra = {}
+    if life:
+        extra = {"cycle_hours": (life[0], life[1]), "lifetime_dist": life[2]}
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         settings = Settings(data_dir=tmp / "data", _env_file=None)
         create_machine(settings, "sim-01", "sim")
         sim = simulate(
-            SimConfig(cycles=cycles, sampling_s=sampling_s, seed=seed, dirty=True), "sim-01"
+            SimConfig(cycles=cycles, sampling_s=sampling_s, seed=seed, dirty=True, **extra),
+            "sim-01",
         )
         write_simulation(sim, tmp / "d.csv", tmp / "f.csv")
         settings.data_dir.mkdir(exist_ok=True)

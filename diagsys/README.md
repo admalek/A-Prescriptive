@@ -187,7 +187,8 @@ godzinę pracy, tylko gdy koszty są znane). Zalecany start to wcześniejszy z n
 po czasie potrzebnym na organizację serwisu. Bez kosztów działa tylko reguła ryzyka i wynik to
 mówi. Wynik to lista działań z ryzykiem, oczekiwanym kosztem i źródłami (`processed/prescription.json`).
 Wskazówki z dokumentacji maszyny (RAG + model, odpowiedź bez źródła jest odrzucana) są opcjonalne.
-Ocena na symulatorze: `docs/wyniki_k7.md`.
+Ocena na symulatorze: `docs/wyniki_k7.md` (przy wąskim rozrzucie życia wygrywa reguła wieku,
+przy szerokim prognoza; `--life-min/--life-max` w `scripts/prescription_study.py`).
 
 ## Raport, decyzje, pipeline (K8)
 
